@@ -1,8 +1,9 @@
-from datetime import date, datetime
+from datetime import date, datetime, timedelta
 from typing import Optional, List
 from sqlalchemy.orm import Session
-from app.models import User, DuesBudget, DuesRecord, DuesStatus, MemberStatus
+from app.models import User, DuesBudget, DuesRecord, DuesStatus, MemberStatus, NotificationType
 from app.config import settings
+from app.services.notification_service import create_todo, create_notification
 
 
 def calculate_monthly_dues(salary_base: float) -> float:
@@ -55,7 +56,60 @@ def create_monthly_budget(
     db.commit()
     db.refresh(budget)
     
+    create_dues_todo(db, member_id, year, month, monthly_amount)
+    
     return budget
+
+
+def create_dues_todo(
+    db: Session,
+    member_id: int,
+    year: int,
+    month: int,
+    amount: float
+):
+    due_date = datetime(year, month, 25)
+    
+    create_todo(
+        db=db,
+        user_id=member_id,
+        title=f"缴纳{year}年{month}月党费",
+        description=f"本月应缴党费: {amount}元，请于本月25日前缴纳。",
+        todo_type="dues",
+        due_date=due_date,
+        priority=2
+    )
+
+
+def batch_create_monthly_budgets(db: Session, year: int, month: int) -> int:
+    active_members = db.query(User).filter(
+        User.status.in_([MemberStatus.ACTIVE_MEMBER, MemberStatus.PROBATIONARY]),
+        User.is_active == True
+    ).all()
+    
+    created_count = 0
+    for member in active_members:
+        budget = create_monthly_budget(db, member.id, year, month)
+        if budget:
+            created_count += 1
+    
+    return created_count
+
+
+def batch_create_yearly_budgets(db: Session, year: int) -> int:
+    active_members = db.query(User).filter(
+        User.status.in_([MemberStatus.ACTIVE_MEMBER, MemberStatus.PROBATIONARY]),
+        User.is_active == True
+    ).all()
+    
+    created_count = 0
+    for member in active_members:
+        for month in range(1, 13):
+            budget = create_monthly_budget(db, member.id, year, month)
+            if budget:
+                created_count += 1
+    
+    return created_count
 
 
 def create_yearly_budgets(db: Session, member_id: int, year: int):
@@ -171,6 +225,14 @@ def pay_dues(
     if budget.remaining_amount <= 0:
         budget.is_overdue = False
         budget.overdue_days = 0
+        
+        create_notification(
+            db=db,
+            user_id=member_id,
+            title=f"党费缴纳确认 - {year}年{month}月",
+            content=f"您{year}年{month}月的党费{amount}元已缴纳成功。",
+            notification_type=NotificationType.DUES
+        )
     
     db.commit()
     db.refresh(record)

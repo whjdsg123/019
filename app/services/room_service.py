@@ -9,9 +9,10 @@ from sqlalchemy.orm import Session
 from sqlalchemy import and_, or_
 from app.models import (
     User, MeetingRoom, RoomReservation, CheckInRecord,
-    ReservationStatus, UserRole
+    ReservationStatus, UserRole, NotificationType
 )
 from app.schemas import RoomReservationCreate, MeetingRoomCreate
+from app.services.notification_service import create_notification, create_todo
 
 
 def generate_check_in_code(length: int = 8) -> str:
@@ -174,6 +175,24 @@ def create_reservation(
     db.commit()
     db.refresh(db_reservation)
     
+    create_notification(
+        db=db,
+        user_id=member_id,
+        title="活动室预约申请已提交",
+        content=f"您的活动室预约'{reservation_data.title}'已提交，请等待党支部审批。时间：{reservation_data.start_time.strftime('%Y-%m-%d %H:%M')}",
+        notification_type=NotificationType.ROOM
+    )
+    
+    create_todo(
+        db=db,
+        user_id=member_id,
+        title="等待活动室预约审批",
+        description=f"您的活动室预约'{reservation_data.title}'正在等待审批。",
+        todo_type="room",
+        due_date=reservation_data.start_time,
+        priority=2
+    )
+    
     return db_reservation
 
 
@@ -224,8 +243,34 @@ def review_reservation(
     
     if approved:
         reservation.status = ReservationStatus.APPROVED
+        
+        create_notification(
+            db=db,
+            user_id=reservation.member_id,
+            title="活动室预约已批准",
+            content=f"您的活动室预约'{reservation.title}'已批准。签到码：{reservation.check_in_code}。时间：{reservation.start_time.strftime('%Y-%m-%d %H:%M')}",
+            notification_type=NotificationType.ROOM
+        )
+        
+        create_todo(
+            db=db,
+            user_id=reservation.member_id,
+            title=f"活动准备 - {reservation.title}",
+            description=f"请准时参加'{reservation.title}'活动。签到码：{reservation.check_in_code}",
+            todo_type="room",
+            due_date=reservation.start_time,
+            priority=2
+        )
     else:
         reservation.status = ReservationStatus.REJECTED
+        
+        create_notification(
+            db=db,
+            user_id=reservation.member_id,
+            title="活动室预约未通过",
+            content=f"您的活动室预约'{reservation.title}'未通过审批。意见：{comment}",
+            notification_type=NotificationType.ROOM
+        )
     
     db.commit()
     db.refresh(reservation)
@@ -252,6 +297,14 @@ def cancel_reservation(
     
     db.commit()
     db.refresh(reservation)
+    
+    create_notification(
+        db=db,
+        user_id=user_id,
+        title="活动室预约已取消",
+        content=f"您的活动室预约'{reservation.title}'已取消。",
+        notification_type=NotificationType.ROOM
+    )
     
     return reservation
 
@@ -302,6 +355,14 @@ def check_in(
     db.refresh(check_in_record)
     db.refresh(reservation)
     
+    create_notification(
+        db=db,
+        user_id=member_id,
+        title="签到成功",
+        content=f"您已成功签到参加'{reservation.title}'。签到时间：{now.strftime('%Y-%m-%d %H:%M')}",
+        notification_type=NotificationType.MEETING
+    )
+    
     return check_in_record
 
 
@@ -339,12 +400,28 @@ def check_out(
                 reservation.actual_duration_minutes = int(total_duration.total_seconds() / 60)
             
             reservation.status = ReservationStatus.COMPLETED
+            
+            create_notification(
+                db=db,
+                user_id=reservation.member_id,
+                title="活动已结束",
+                content=f"'{reservation.title}'活动已结束。实际时长：{reservation.actual_duration_minutes}分钟。",
+                notification_type=NotificationType.MEETING
+            )
         
         db.commit()
         db.refresh(reservation)
     
     db.commit()
     db.refresh(check_in_record)
+    
+    create_notification(
+        db=db,
+        user_id=member_id,
+        title="签退成功",
+        content=f"您已成功签退。活动时长：{check_in_record.duration_minutes}分钟。",
+        notification_type=NotificationType.MEETING
+    )
     
     return check_in_record
 

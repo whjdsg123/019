@@ -1,15 +1,18 @@
-from datetime import date
+from datetime import date, datetime
 from typing import Optional
 from sqlalchemy.orm import Session
 from app.models import (
     User, PartyBranch, MemberApplication, ThoughtReport,
-    OrganizationTransfer, UserRole, MemberStatus, ApplicationStage
+    OrganizationTransfer, UserRole, MemberStatus, ApplicationStage,
+    NotificationType
 )
 from app.schemas import (
     MemberApplicationCreate, ThoughtReportCreate,
     OrganizationTransferCreate
 )
 from app.core.security import get_password_hash
+from app.services.notification_service import create_notification, create_todo
+from app.services.dues_service import create_monthly_budget
 
 
 def get_user_by_username(db: Session, username: str) -> Optional[User]:
@@ -34,6 +37,15 @@ def create_user(db: Session, user_data) -> User:
     db.add(db_user)
     db.commit()
     db.refresh(db_user)
+    
+    create_notification(
+        db=db,
+        user_id=db_user.id,
+        title="注册成功",
+        content="欢迎使用党务管理系统，请您提交入党申请。",
+        notification_type=NotificationType.SYSTEM
+    )
+    
     return db_user
 
 
@@ -87,6 +99,24 @@ def create_member_application(
     
     db.commit()
     db.refresh(db_application)
+    
+    create_notification(
+        db=db,
+        user_id=applicant_id,
+        title="入党申请已提交",
+        content="您的入党申请已成功提交，请等待党支部审查。",
+        notification_type=NotificationType.SYSTEM
+    )
+    
+    create_todo(
+        db=db,
+        user_id=applicant_id,
+        title="等待党支部审查入党申请",
+        description="您的入党申请已提交，正在等待党支部审查。",
+        todo_type="application",
+        priority=2
+    )
+    
     return db_application
 
 
@@ -122,6 +152,16 @@ def review_application_branch(
     
     db.commit()
     db.refresh(application)
+    
+    status_text = "通过" if approved else "未通过"
+    create_notification(
+        db=db,
+        user_id=application.applicant_id,
+        title=f"党支部审查结果: {status_text}",
+        content=f"您的入党申请党支部审查已{status_text}。意见：{comment}",
+        notification_type=NotificationType.SYSTEM
+    )
+    
     return application
 
 
@@ -151,11 +191,32 @@ def approve_application_committee(
             applicant.join_date = date.today()
             if branch_id:
                 applicant.branch_id = branch_id
+            
+            today = date.today()
+            for month in range(today.month, 13):
+                create_monthly_budget(db, applicant.id, today.year, month)
+        
+        create_notification(
+            db=db,
+            user_id=application.applicant_id,
+            title="党委审批通过，已确定为积极分子",
+            content=f"恭喜您！您的入党申请已被党委批准，已确定为入党积极分子。",
+            notification_type=NotificationType.SYSTEM
+        )
     else:
         application.stage = ApplicationStage.BRANCH_REVIEW
+        
+        create_notification(
+            db=db,
+            user_id=application.applicant_id,
+            title="党委审批未通过",
+            content=f"您的入党申请党委审批未通过。意见：{comment}",
+            notification_type=NotificationType.SYSTEM
+        )
     
     db.commit()
     db.refresh(application)
+    
     return application
 
 
@@ -178,6 +239,24 @@ def convert_to_probationary(
     
     db.commit()
     db.refresh(application)
+    
+    create_notification(
+        db=db,
+        user_id=application.applicant_id,
+        title="已确定为预备党员",
+        content="恭喜您！您已被确定为预备党员。预备期一年，请定期提交思想汇报。",
+        notification_type=NotificationType.SYSTEM
+    )
+    
+    create_todo(
+        db=db,
+        user_id=application.applicant_id,
+        title="预备期思想汇报",
+        description="预备期内请定期提交思想汇报，每季度至少一篇。",
+        todo_type="thought_report",
+        priority=1
+    )
+    
     return application
 
 
@@ -200,6 +279,15 @@ def convert_to_full_member(
     
     db.commit()
     db.refresh(application)
+    
+    create_notification(
+        db=db,
+        user_id=application.applicant_id,
+        title="已转为正式党员",
+        content="恭喜您！您已按期转为正式党员。请继续履行党员义务，按时缴纳党费。",
+        notification_type=NotificationType.SYSTEM
+    )
+    
     return application
 
 
@@ -217,6 +305,22 @@ def create_thought_report(
     db.add(db_report)
     db.commit()
     db.refresh(db_report)
+    
+    type_names = {
+        "monthly": "月度",
+        "quarterly": "季度",
+        "yearly": "年度"
+    }
+    type_name = type_names.get(report_data.report_type, "")
+    
+    create_notification(
+        db=db,
+        user_id=member_id,
+        title=f"{type_name}思想汇报已提交",
+        content=f"您的{type_name}思想汇报'{report_data.title}'已成功提交，请等待审核。",
+        notification_type=NotificationType.THOUGHT_REPORT
+    )
+    
     return db_report
 
 
@@ -243,6 +347,15 @@ def review_thought_report(
     
     db.commit()
     db.refresh(report)
+    
+    create_notification(
+        db=db,
+        user_id=report.member_id,
+        title="思想汇报已审核",
+        content=f"您的思想汇报'{report.title}'已被审核。审核意见：{comment}",
+        notification_type=NotificationType.THOUGHT_REPORT
+    )
+    
     return report
 
 
@@ -268,6 +381,24 @@ def create_organization_transfer(
     db.add(db_transfer)
     db.commit()
     db.refresh(db_transfer)
+    
+    create_notification(
+        db=db,
+        user_id=member_id,
+        title="组织关系转接申请已提交",
+        content="您的组织关系转接申请已成功提交，请等待党支部审批。",
+        notification_type=NotificationType.SYSTEM
+    )
+    
+    create_todo(
+        db=db,
+        user_id=member_id,
+        title="等待组织关系转接审批",
+        description="您的组织关系转接申请正在审批中。",
+        todo_type="transfer",
+        priority=2
+    )
+    
     return db_transfer
 
 
@@ -298,6 +429,16 @@ def approve_transfer_from_branch(
     
     db.commit()
     db.refresh(transfer)
+    
+    status_text = "通过" if approved else "未通过"
+    create_notification(
+        db=db,
+        user_id=transfer.member_id,
+        title=f"转出党支部审批结果: {status_text}",
+        content=f"您的组织关系转接申请转出党支部审批已{status_text}。意见：{comment}",
+        notification_type=NotificationType.SYSTEM
+    )
+    
     return transfer
 
 
@@ -325,14 +466,39 @@ def approve_transfer_to_branch(
         if member:
             if transfer.to_branch_id:
                 member.branch_id = transfer.to_branch_id
+                
+                create_notification(
+                    db=db,
+                    user_id=transfer.member_id,
+                    title="组织关系转接完成",
+                    content=f"恭喜您！您的组织关系已成功转入新党支部。",
+                    notification_type=NotificationType.SYSTEM
+                )
             else:
                 member.status = MemberStatus.TRANSFERRED_OUT
                 member.branch_id = None
+                
+                create_notification(
+                    db=db,
+                    user_id=transfer.member_id,
+                    title="组织关系已转出",
+                    content="您的组织关系已转出本单位。",
+                    notification_type=NotificationType.SYSTEM
+                )
     else:
         transfer.status = "rejected"
+        
+        create_notification(
+            db=db,
+            user_id=transfer.member_id,
+            title="转入党支部审批未通过",
+            content=f"您的组织关系转接申请转入党支部审批未通过。意见：{comment}",
+            notification_type=NotificationType.SYSTEM
+        )
     
     db.commit()
     db.refresh(transfer)
+    
     return transfer
 
 

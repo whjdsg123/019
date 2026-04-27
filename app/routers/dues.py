@@ -8,7 +8,8 @@ from app.services import (
     get_budget_by_month, get_budgets_by_year,
     has_overdue_dues, get_overdue_months,
     pay_dues, get_payment_records, get_total_dues_by_year,
-    update_member_salary, create_monthly_budget, check_overdue_budgets
+    update_member_salary, create_monthly_budget, check_overdue_budgets,
+    batch_create_monthly_budgets, batch_create_yearly_budgets
 )
 
 router = APIRouter()
@@ -21,7 +22,14 @@ def get_my_yearly_budgets(
     db: Session = Depends(get_db)
 ):
     check_overdue_budgets(db)
-    return get_budgets_by_year(db, current_user.id, year)
+    budgets = get_budgets_by_year(db, current_user.id, year)
+    
+    if not budgets:
+        for month in range(1, 13):
+            create_monthly_budget(db, current_user.id, year, month)
+        budgets = get_budgets_by_year(db, current_user.id, year)
+    
+    return budgets
 
 
 @router.get("/budgets/my/{year}/{month}", response_model=DuesBudgetResponse)
@@ -142,6 +150,45 @@ def update_salary(
     return {"message": "工资基数更新成功", "salary_base": user.salary_base}
 
 
+@router.post("/admin/batch-generate-monthly")
+def admin_batch_generate_monthly(
+    data: dict,
+    current_user: User = Depends(require_role([UserRole.ADMIN, UserRole.SECRETARY])),
+    db: Session = Depends(get_db)
+):
+    year = data.get("year")
+    month = data.get("month")
+    
+    if not year or not month:
+        raise HTTPException(status_code=400, detail="请提供年份和月份")
+    
+    count = batch_create_monthly_budgets(db, year, month)
+    
+    return {
+        "message": "批量生成党费预算成功",
+        "generated_count": count
+    }
+
+
+@router.post("/admin/batch-generate-yearly")
+def admin_batch_generate_yearly(
+    data: dict,
+    current_user: User = Depends(require_role([UserRole.ADMIN])),
+    db: Session = Depends(get_db)
+):
+    year = data.get("year")
+    
+    if not year:
+        raise HTTPException(status_code=400, detail="请提供年份")
+    
+    count = batch_create_yearly_budgets(db, year)
+    
+    return {
+        "message": "批量生成年度党费预算成功",
+        "generated_count": count
+    }
+
+
 @router.get("/members/{member_id}/budgets/{year}", response_model=list[DuesBudgetResponse])
 def get_member_budgets(
     member_id: int,
@@ -150,7 +197,14 @@ def get_member_budgets(
     db: Session = Depends(get_db)
 ):
     check_overdue_budgets(db)
-    return get_budgets_by_year(db, member_id, year)
+    budgets = get_budgets_by_year(db, member_id, year)
+    
+    if not budgets:
+        for month in range(1, 13):
+            create_monthly_budget(db, member_id, year, month)
+        budgets = get_budgets_by_year(db, member_id, year)
+    
+    return budgets
 
 
 @router.post("/members/{member_id}/pay")

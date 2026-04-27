@@ -12,6 +12,7 @@ from app.services.member_service import (
 
 from app.services.dues_service import (
     calculate_monthly_dues, create_monthly_budget, create_yearly_budgets,
+    batch_create_monthly_budgets, batch_create_yearly_budgets,
     get_budget_by_id, get_budget_by_month, get_budgets_by_year,
     check_overdue_budgets, has_overdue_dues, get_overdue_months,
     pay_dues, pay_multiple_months, get_payment_records,
@@ -53,6 +54,7 @@ __all__ = [
     "approve_transfer_from_branch", "approve_transfer_to_branch",
     "get_members_by_branch",
     "calculate_monthly_dues", "create_monthly_budget", "create_yearly_budgets",
+    "batch_create_monthly_budgets", "batch_create_yearly_budgets",
     "get_budget_by_id", "get_budget_by_month", "get_budgets_by_year",
     "check_overdue_budgets", "has_overdue_dues", "get_overdue_months",
     "pay_dues", "pay_multiple_months", "get_payment_records",
