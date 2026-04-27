@@ -1,0 +1,399 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>党务管理系统 - 首页</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/css/bootstrap.min.css" rel="stylesheet">
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.1/font/bootstrap-icons.css" rel="stylesheet">
+    <link href="/static/css/style.css" rel="stylesheet">
+</head>
+<body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
+        <div class="container-fluid">
+            <a class="navbar-brand" href="/dashboard">
+                <i class="bi bi-building"></i> 党务管理系统
+            </a>
+            <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarNav">
+                <span class="navbar-toggler-icon"></span>
+            </button>
+            <div class="collapse navbar-collapse" id="navbarNav">
+                <ul class="navbar-nav me-auto">
+                    <li class="nav-item">
+                        <a class="nav-link active" href="/dashboard"><i class="bi bi-house"></i> 首页</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/dues"><i class="bi bi-cash"></i> 党费管理</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/rooms"><i class="bi bi-door-open"></i> 活动室预约</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/achievements"><i class="bi bi-trophy"></i> 党建成果</a>
+                    </li>
+                    <li class="nav-item">
+                        <a class="nav-link" href="/notifications"><i class="bi bi-bell"></i> 消息通知</a>
+                    </li>
+                </ul>
+                <ul class="navbar-nav">
+                    <li class="nav-item dropdown">
+                        <a class="nav-link dropdown-toggle" href="#" id="userDropdown" role="button" data-bs-toggle="dropdown">
+                            <i class="bi bi-person-circle"></i> <span id="currentUsername">用户</span>
+                        </a>
+                        <ul class="dropdown-menu dropdown-menu-end">
+                            <li><a class="dropdown-item" href="/profile"><i class="bi bi-person"></i> 个人信息</a></li>
+                            <li><hr class="dropdown-divider"></li>
+                            <li><a class="dropdown-item" href="#" onclick="logout()"><i class="bi bi-box-arrow-right"></i> 退出登录</a></li>
+                        </ul>
+                    </li>
+                </ul>
+            </div>
+        </div>
+    </nav>
+
+    <div class="container-fluid mt-4">
+        <div class="row">
+            <div class="col-md-3">
+                <div class="card mb-4">
+                    <div class="card-body text-center">
+                        <div class="avatar mb-3">
+                            <i class="bi bi-person-circle" style="font-size: 4rem; color: #0d6efd;"></i>
+                        </div>
+                        <h5 id="userRealName">加载中...</h5>
+                        <span class="badge bg-primary" id="userRole">角色</span>
+                        <div class="mt-3 text-muted">
+                            <small id="userBranch">党支部：--</small>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card mb-4">
+                    <div class="card-header bg-transparent">
+                        <h6 class="mb-0"><i class="bi bi-exclamation-circle"></i> 待办事项</h6>
+                    </div>
+                    <div class="card-body p-2">
+                        <div id="todoList">
+                            <div class="text-center text-muted py-3">
+                                <i class="bi bi-inbox"></i> 暂无待办
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-9">
+                <div class="row mb-4">
+                    <div class="col-md-4">
+                        <div class="card stat-card bg-primary text-white">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="text-white-50">未读通知</h6>
+                                        <h2 id="unreadCount" class="mb-0">0</h2>
+                                    </div>
+                                    <i class="bi bi-bell" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card stat-card bg-success text-white">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="text-white-50">待办事项</h6>
+                                        <h2 id="pendingTodoCount" class="mb-0">0</h2>
+                                    </div>
+                                    <i class="bi bi-list-check" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-4">
+                        <div class="card stat-card bg-warning text-white">
+                            <div class="card-body">
+                                <div class="d-flex justify-content-between align-items-center">
+                                    <div>
+                                        <h6 class="text-white-50">党费状态</h6>
+                                        <h6 id="duesStatus" class="mb-0">加载中...</h6>
+                                    </div>
+                                    <i class="bi bi-cash-stack" style="font-size: 2.5rem; opacity: 0.5;"></i>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="row">
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0"><i class="bi bi-clock-history"></i> 最近通知</h6>
+                                <a href="/notifications" class="small">查看全部</a>
+                            </div>
+                            <div class="card-body">
+                                <div id="recentNotifications">
+                                    <div class="text-center text-muted py-3">
+                                        <i class="bi bi-inbox"></i> 暂无通知
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-md-6">
+                        <div class="card">
+                            <div class="card-header bg-transparent d-flex justify-content-between align-items-center">
+                                <h6 class="mb-0"><i class="bi bi-calendar-event"></i> 即将进行的活动</h6>
+                                <a href="/rooms" class="small">查看全部</a>
+                            </div>
+                            <div class="card-body">
+                                <div id="upcomingReservations">
+                                    <div class="text-center text-muted py-3">
+                                        <i class="bi bi-calendar"></i> 暂无活动
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <footer class="footer mt-5 py-3 bg-light">
+        <div class="container text-center text-muted">
+            <span>党务管理系统 &copy; 2024</span>
+        </div>
+    </footer>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.2/dist/js/bootstrap.bundle.min.js"></script>
+    <script src="/static/js/common.js"></script>
+    <script>
+        document.addEventListener('DOMContentLoaded', async function() {
+            const token = localStorage.getItem('token');
+            if (!token) {
+                window.location.href = '/login';
+                return;
+            }
+
+            const username = localStorage.getItem('username');
+            if (username) {
+                document.getElementById('currentUsername').textContent = username;
+            }
+
+            try {
+                await Promise.all([
+                    loadUserInfo(),
+                    loadUnreadCount(),
+                    loadPendingTodoCount(),
+                    loadDuesStatus(),
+                    loadTodos(),
+                    loadRecentNotifications(),
+                    loadUpcomingReservations()
+                ]);
+            } catch (error) {
+                console.error('加载数据失败:', error);
+            }
+        });
+
+        async function loadUserInfo() {
+            try {
+                const user = await apiRequest('/api/auth/me', 'GET');
+                document.getElementById('userRealName').textContent = user.real_name;
+                document.getElementById('userRole').textContent = getRoleName(user.role);
+                if (user.branch_id) {
+                    document.getElementById('userBranch').textContent = '党支部：已分配';
+                }
+            } catch (error) {
+                console.error('加载用户信息失败:', error);
+            }
+        }
+
+        async function loadUnreadCount() {
+            try {
+                const result = await apiRequest('/api/notifications/summary', 'GET');
+                document.getElementById('unreadCount').textContent = result.unread_notifications;
+            } catch (error) {
+                console.error('加载未读数量失败:', error);
+            }
+        }
+
+        async function loadPendingTodoCount() {
+            try {
+                const result = await apiRequest('/api/notifications/summary', 'GET');
+                document.getElementById('pendingTodoCount').textContent = result.pending_todos;
+            } catch (error) {
+                console.error('加载待办数量失败:', error);
+            }
+        }
+
+        async function loadDuesStatus() {
+            try {
+                const result = await apiRequest('/api/dues/check-overdue', 'GET');
+                const statusEl = document.getElementById('duesStatus');
+                if (result.has_overdue) {
+                    statusEl.textContent = `欠费 (${result.overdue_count}个月)`;
+                    statusEl.parentElement.parentElement.className = 'card stat-card bg-danger text-white';
+                } else {
+                    statusEl.textContent = '正常';
+                    statusEl.parentElement.parentElement.className = 'card stat-card bg-success text-white';
+                }
+            } catch (error) {
+                console.error('加载党费状态失败:', error);
+            }
+        }
+
+        async function loadTodos() {
+            try {
+                const todos = await apiRequest('/api/notifications/todos?is_completed=false&limit=5', 'GET');
+                const todoListEl = document.getElementById('todoList');
+                
+                if (todos.length === 0) {
+                    todoListEl.innerHTML = `
+                        <div class="text-center text-muted py-3">
+                            <i class="bi bi-inbox"></i> 暂无待办
+                        </div>
+                    `;
+                } else {
+                    todoListEl.innerHTML = todos.map(todo => `
+                        <div class="list-group-item list-group-item-action p-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-bold small" style="font-size: 0.85rem;">${todo.title}</div>
+                                    <div class="text-muted small">${todo.due_date ? new Date(todo.due_date).toLocaleDateString() : '无截止日期'}</div>
+                                </div>
+                                <span class="badge bg-${getPriorityBadge(todo.priority)}">${getPriorityText(todo.priority)}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('加载待办事项失败:', error);
+            }
+        }
+
+        async function loadRecentNotifications() {
+            try {
+                const notifications = await apiRequest('/api/notifications/notifications?limit=5', 'GET');
+                const container = document.getElementById('recentNotifications');
+                
+                if (notifications.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center text-muted py-3">
+                            <i class="bi bi-inbox"></i> 暂无通知
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = notifications.map(n => `
+                        <div class="list-group-item ${n.is_read ? '' : 'list-group-item-primary'} p-2">
+                            <div class="d-flex justify-content-between">
+                                <div>
+                                    <div class="fw-bold small">${n.title}</div>
+                                    <div class="text-muted small" style="font-size: 0.75rem;">${n.content || ''}</div>
+                                </div>
+                                <span class="badge bg-secondary">${getNotificationType(n.notification_type)}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('加载通知失败:', error);
+            }
+        }
+
+        async function loadUpcomingReservations() {
+            try {
+                const reservations = await apiRequest('/api/rooms/reservations/my?limit=5', 'GET');
+                const container = document.getElementById('upcomingReservations');
+                const now = new Date();
+                
+                const upcoming = reservations.filter(r => new Date(r.start_time) > now).slice(0, 5);
+                
+                if (upcoming.length === 0) {
+                    container.innerHTML = `
+                        <div class="text-center text-muted py-3">
+                            <i class="bi bi-calendar"></i> 暂无活动
+                        </div>
+                    `;
+                } else {
+                    container.innerHTML = upcoming.map(r => `
+                        <div class="list-group-item p-2">
+                            <div class="d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="fw-bold small">${r.title}</div>
+                                    <div class="text-muted small">${new Date(r.start_time).toLocaleString()}</div>
+                                </div>
+                                <span class="badge bg-${getStatusBadge(r.status)}">${getStatusText(r.status)}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                }
+            } catch (error) {
+                console.error('加载预约失败:', error);
+            }
+        }
+
+        function getRoleName(role) {
+            const roles = {
+                'admin': '系统管理员',
+                'secretary': '支部书记',
+                'member': '党员',
+                'applicant': '入党申请人'
+            };
+            return roles[role] || role;
+        }
+
+        function getPriorityBadge(priority) {
+            if (priority >= 2) return 'danger';
+            if (priority === 1) return 'warning';
+            return 'secondary';
+        }
+
+        function getPriorityText(priority) {
+            if (priority >= 2) return '高';
+            if (priority === 1) return '中';
+            return '低';
+        }
+
+        function getNotificationType(type) {
+            const types = {
+                'system': '系统',
+                'dues': '党费',
+                'meeting': '会议',
+                'thought_report': '思想汇报',
+                'achievement': '成果',
+                'room': '预约'
+            };
+            return types[type] || type;
+        }
+
+        function getStatusBadge(status) {
+            const badges = {
+                'pending': 'warning',
+                'approved': 'success',
+                'rejected': 'danger',
+                'cancelled': 'secondary',
+                'completed': 'info'
+            };
+            return badges[status] || 'secondary';
+        }
+
+        function getStatusText(status) {
+            const texts = {
+                'pending': '待审批',
+                'approved': '已批准',
+                'rejected': '已拒绝',
+                'cancelled': '已取消',
+                'completed': '已完成'
+            };
+            return texts[status] || status;
+        }
+
+        function logout() {
+            localStorage.removeItem('token');
+            localStorage.removeItem('username');
+            window.location.href = '/login';
+        }
+    </script>
+</body>
+</html>
